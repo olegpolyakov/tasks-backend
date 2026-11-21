@@ -39,12 +39,10 @@ export default ({ models: { Task } }: Context) => {
             userId: string('The ID of the user')
         },
         async ({ query, userId }) => {
-            const task = await Task.findOne({
+            const task = await Task.get({
                 title: { $regex: query, $options: 'i' },
                 userId
             });
-    
-            if (!task) throw new Error('Task not found');
     
             return createTextResult({ task });
         }
@@ -75,8 +73,10 @@ export default ({ models: { Task } }: Context) => {
             const task = await Task.create(data);
             
             return createTextResult({
-                id: task.id,
-                title: task.title
+                task: {
+                    id: task.id,
+                    title: task.title
+                }
             });
         }
     );

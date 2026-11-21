@@ -5,6 +5,8 @@ import { mockModel } from '@olegpolyakov/backend/test/mocks/models';
 import type { Context } from '@/context';
 import createTaskTools from '@/mcp/tasks';
 
+import { text } from './helpers';
+
 describe('Tasks tools', () => {
     const Task = mockModel();
 
@@ -34,42 +36,45 @@ describe('Tasks tools', () => {
 
             const result = await countTasks.call({ userId: 'user-1' });
 
-            expect(result).toBe('2');
+            expect(result).toEqual(text(2));
             expect(Task.countDocuments).toHaveBeenCalledWith({ userId: 'user-1' });
         });
     });
 
     describe('listTasks tool', () => {
         it('lists task titles scoped to the user', async () => {
-            Task.find.mockResolvedValue([
+            const tasks = [
                 { title: 'Buy milk' },
                 { title: 'Walk dog' }
-            ]);
+            ];
+            Task.find.mockResolvedValue(tasks);
 
             const result = await listTasks.call({ userId: 'user-1' });
 
-            expect(result).toBe('Buy milk, Walk dog');
-            expect(Task.find).toHaveBeenCalledWith({ userId: 'user-1' });
+            expect(result).toEqual(text({ tasks }));
+            expect(Task.find).toHaveBeenCalledWith({ userId: 'user-1' }, expect.anything());
         });
     });
 
     describe('findTask tool', () => {
         it('finds a task by a case-insensitive title query for the user', async () => {
-            Task.findOne.mockResolvedValue({
-                toJSON: () => ({ id: '1', title: 'Buy milk' })
-            });
+            const task = {
+                id: '1',
+                title: 'Buy milk'
+            };
+            Task.get.mockResolvedValue(task);
 
             const result = await findTask.call({ query: 'milk', userId: 'user-1' });
 
-            expect(result).toBe(JSON.stringify({ id: '1', title: 'Buy milk' }));
-            expect(Task.findOne).toHaveBeenCalledWith({
+            expect(result).toEqual(text({ task }));
+            expect(Task.get).toHaveBeenCalledWith({
                 title: { $regex: 'milk', $options: 'i' },
                 userId: 'user-1'
             });
         });
 
         it('throws when the task is not found', async () => {
-            Task.findOne.mockResolvedValue(null);
+            Task.get.mockRejectedValue(null);
 
             await expect(findTask.call({ query: 'missing', userId: 'user-1' }))
                 .rejects.toThrow('Task not found');
@@ -78,18 +83,23 @@ describe('Tasks tools', () => {
 
     describe('getTask tool', () => {
         it('gets a task by id scoped to the user', async () => {
-            Task.findOne.mockResolvedValue({
-                toJSON: () => ({ id: '1', title: 'Buy milk' })
+            const task = {
+                id: '1',
+                title: 'Buy milk'
+            };
+            Task.get.mockResolvedValue(task);
+
+            const result = await getTask.call({
+                id: '1',
+                userId: 'user-1'
             });
 
-            const result = await getTask.call({ id: '1', userId: 'user-1' });
-
-            expect(result).toBe(JSON.stringify({ id: '1', title: 'Buy milk' }));
-            expect(Task.findOne).toHaveBeenCalledWith({ _id: '1', userId: 'user-1' });
+            expect(result).toEqual(text({ task }));
+            expect(Task.get).toHaveBeenCalledWith({ _id: '1', userId: 'user-1' });
         });
 
         it('throws when the task is not found', async () => {
-            Task.findOne.mockResolvedValue(null);
+            Task.get.mockRejectedValue(null);
 
             await expect(getTask.call({ id: 'missing', userId: 'user-1' }))
                 .rejects.toThrow('Task not found');
@@ -98,20 +108,22 @@ describe('Tasks tools', () => {
 
     describe('createTask tool', () => {
         it('creates a task scoped to the user', async () => {
-            Task.create.mockResolvedValue({
-                toJSON: () => ({ id: '1', title: 'Buy milk', userId: 'user-1' })
+            const task = { id: '1', title: 'Buy milk' };
+            Task.create.mockResolvedValue({ ...task, userId: 'user-1' });
+
+            const result = await createTask.call({
+                title: 'Buy milk',
+                userId: 'user-1'
             });
 
-            const result = await createTask.call({ title: 'Buy milk', userId: 'user-1' });
-
-            expect(result).toBe('Created ' + JSON.stringify({ id: '1', title: 'Buy milk', userId: 'user-1' }));
+            expect(result).toEqual(text({ task }));
             expect(Task.create).toHaveBeenCalledWith({ title: 'Buy milk', userId: 'user-1' });
         });
     });
 
     describe('updateTask tool', () => {
         it('updates an existing task', async () => {
-            Task.findOneAndUpdate.mockResolvedValue({
+            Task.update.mockResolvedValue({
                 toJSON: () => ({ id: '1', title: 'Updated' })
             });
 
@@ -121,16 +133,19 @@ describe('Tasks tools', () => {
                 data: { title: 'Updated' }
             });
 
-            expect(result).toBe('Updated ' + JSON.stringify({ id: '1', title: 'Updated' }));
-            expect(Task.findOneAndUpdate).toHaveBeenCalledWith(
+            expect(result).toEqual(text({
+                task: {
+                    title: 'Updated'
+                }
+            }));
+            expect(Task.update).toHaveBeenCalledWith(
                 { _id: '1', userId: 'user-1' },
-                { title: 'Updated' },
-                { returnDocument: 'after' }
+                { title: 'Updated' }
             );
         });
 
         it('throws when the task to update is not found', async () => {
-            Task.findOneAndUpdate.mockResolvedValue(null);
+            Task.update.mockRejectedValue(null);
 
             await expect(updateTask.call({
                 id: 'missing',
@@ -142,21 +157,22 @@ describe('Tasks tools', () => {
 
     describe('deleteTask tool', () => {
         it('deletes a task scoped to the user', async () => {
-            Task.findOneAndDelete.mockResolvedValue({
-                toJSON: () => ({ id: '1', title: 'Buy milk' })
-            });
+            const task = {
+                id: '1',
+                title: 'Buy milk'
+            };
+            Task.delete.mockResolvedValue(task);
 
             const result = await deleteTask.call({ id: '1', userId: 'user-1' });
 
-            expect(result).toBe('Deleted ' + JSON.stringify({ id: '1', title: 'Buy milk' }));
-            expect(Task.findOneAndDelete).toHaveBeenCalledWith(
-                { _id: '1', userId: 'user-1' },
-                { returnDocument: 'after' }
+            expect(result).toEqual(text({ task }));
+            expect(Task.delete).toHaveBeenCalledWith(
+                { _id: '1', userId: 'user-1' }
             );
         });
 
         it('throws when the task is not found', async () => {
-            Task.findOneAndDelete.mockResolvedValue(null);
+            Task.delete.mockRejectedValue(null);
 
             await expect(deleteTask.call({ id: 'missing', userId: 'user-1' }))
                 .rejects.toThrow('Task not found');

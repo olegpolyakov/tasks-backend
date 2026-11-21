@@ -24,8 +24,9 @@ const authenticateTestRequest: ServerMiddleware = (req, res, next) => {
     next();
 };
 
+const db = useDb();
+
 describe('MCP Router', () => {
-    const db = useDb();
     useUser(db);
     const Project = useModel(db, 'Project', ProjectSchema, { beforeEach: true });
     const Tag = useModel(db, 'Tag', TagSchema, { beforeEach: true });

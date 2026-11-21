@@ -5,27 +5,29 @@ import { mockModel } from '@olegpolyakov/backend/test/mocks/models';
 import type { Context } from '@/context';
 import createProjectTools from '@/mcp/projects';
 
-describe('Projects tools', () => {
-    const Project = mockModel();
-    const Task = mockModel();
-    
-    const context = {
-        config: {},
-        models: {
-            Project,
-            Task
-        }
-    } as unknown as Context;
-    const {
-        countProjects,
-        listProjects,
-        findProject,
-        getProject,
-        createProject,
-        updateProject,
-        deleteProject
-    } = createProjectTools(context);
+import { text } from './helpers';
 
+const Project = mockModel();
+const Task = mockModel();
+
+const context = {
+    config: {},
+    models: {
+        Project,
+        Task
+    }
+} as unknown as Context;
+const {
+    countProjects,
+    listProjects,
+    findProject,
+    getProject,
+    createProject,
+    updateProject,
+    deleteProject
+} = createProjectTools(context);
+
+describe('Projects tools', () => {
     beforeEach(() => {
         vi.resetAllMocks();
     });
@@ -36,43 +38,45 @@ describe('Projects tools', () => {
 
             const result = await countProjects.call({ userId: 'user-1' });
 
-            expect(result).toBe('2');
+            expect(result).toEqual(text(2));
             expect(Project.countDocuments).toHaveBeenCalledWith({ userId: 'user-1' });
         });
     });
 
     describe('listProjects tool', () => {
         it('lists project names scoped to the user', async () => {
-            Project.find.mockResolvedValue([
+            const projects = [
                 { name: 'Work' },
                 { name: 'Personal' }
-            ]);
+            ];
+            Project.find.mockResolvedValue(projects);
 
             const result = await listProjects.call({ userId: 'user-1' });
 
-            expect(result).toBe('Work, Personal');
+            expect(result).toEqual(text({ projects }));
             expect(Project.find).toHaveBeenCalledWith({ userId: 'user-1' });
         });
     });
 
     describe('findProject tool', () => {
         it('finds a project by a case-insensitive name query for the user', async () => {
-            const project = {
-                toJSON: () => ({ id: '1', name: 'Work' })
-            };
-            Project.findOne.mockResolvedValue(project);
+            const project = { id: '1', name: 'Work' };
+            Project.get.mockResolvedValue(project);
 
-            const result = await findProject.call({ query: 'work', userId: 'user-1' });
+            const result = await findProject.call({
+                query: 'work',
+                userId: 'user-1'
+            });
 
-            expect(result).toBe(JSON.stringify({ id: '1', name: 'Work' }));
-            expect(Project.findOne).toHaveBeenCalledWith({
+            expect(result).toEqual(text({ project }));
+            expect(Project.get).toHaveBeenCalledWith({
                 name: { $regex: 'work', $options: 'i' },
                 userId: 'user-1'
             });
         });
 
         it('throws when the project is not found', async () => {
-            Project.findOne.mockResolvedValue(null);
+            Project.get.mockRejectedValue(null);
 
             await expect(findProject.call({ query: 'missing', userId: 'user-1' }))
                 .rejects.toThrow('Project not found');
@@ -81,18 +85,17 @@ describe('Projects tools', () => {
 
     describe('getProject tool', () => {
         it('gets a project by id scoped to the user', async () => {
-            Project.findOne.mockResolvedValue({
-                toJSON: () => ({ id: '1', name: 'Work' })
-            });
+            const project = { id: '1', name: 'Work' };
+            Project.get.mockResolvedValue(project);
 
             const result = await getProject.call({ id: '1', userId: 'user-1' });
 
-            expect(result).toBe(JSON.stringify({ id: '1', name: 'Work' }));
-            expect(Project.findOne).toHaveBeenCalledWith({ _id: '1', userId: 'user-1' });
+            expect(result).toEqual(text({ project }));
+            expect(Project.get).toHaveBeenCalledWith({ _id: '1', userId: 'user-1' });
         });
 
         it('throws when the project is not found', async () => {
-            Project.findOne.mockResolvedValue(null);
+            Project.get.mockRejectedValue(null);
 
             await expect(getProject.call({ id: 'missing', userId: 'user-1' }))
                 .rejects.toThrow('Project not found');
@@ -101,22 +104,20 @@ describe('Projects tools', () => {
 
     describe('createProject tool', () => {
         it('creates a project scoped to the user', async () => {
-            Project.create.mockResolvedValue({
-                toJSON: () => ({ id: '1', name: 'Work', userId: 'user-1' })
-            });
+            const project = { id: '1', name: 'Work' };
+            Project.create.mockResolvedValue({ ...project, userId: 'user-1' });
 
             const result = await createProject.call({ name: 'Work', userId: 'user-1' });
 
-            expect(result).toBe('Created ' + JSON.stringify({ id: '1', name: 'Work', userId: 'user-1' }));
+            expect(result).toEqual(text({ project }));
             expect(Project.create).toHaveBeenCalledWith({ name: 'Work', userId: 'user-1' });
         });
     });
 
     describe('updateProject tool', () => {
         it('updates an existing project', async () => {
-            Project.findOneAndUpdate.mockResolvedValue({
-                toJSON: () => ({ id: '1', name: 'Updated' })
-            });
+            const project = { id: '1', name: 'Updated' };
+            Project.update.mockResolvedValue(project);
 
             const result = await updateProject.call({
                 id: '1',
@@ -124,16 +125,15 @@ describe('Projects tools', () => {
                 data: { name: 'Updated' }
             });
 
-            expect(result).toBe('Updated ' + JSON.stringify({ id: '1', name: 'Updated' }));
-            expect(Project.findOneAndUpdate).toHaveBeenCalledWith(
+            expect(result).toEqual(text({ project }));
+            expect(Project.update).toHaveBeenCalledWith(
                 { _id: '1', userId: 'user-1' },
-                { name: 'Updated' },
-                { returnDocument: 'after' }
+                { name: 'Updated' }
             );
         });
 
         it('throws when the project to update is not found', async () => {
-            Project.findOneAndUpdate.mockResolvedValue(null);
+            Project.update.mockRejectedValue(null);
 
             await expect(updateProject.call({
                 id: 'missing',
@@ -145,24 +145,24 @@ describe('Projects tools', () => {
 
     describe('deleteProject tool', () => {
         it('deletes a project scoped to the user', async () => {
-            Project.findOneAndDelete.mockResolvedValue({
-                toJSON: () => ({ id: '1', name: 'Work' }),
+            const project = { id: '1', name: 'Work' };
+            Project.delete.mockResolvedValue({
+                toJSON: () => project,
                 taskIds: [],
                 sectionData: {}
             });
 
             const result = await deleteProject.call({ id: '1', userId: 'user-1' });
 
-            expect(result).toBe('Deleted ' + JSON.stringify({ id: '1', name: 'Work' }));
-            expect(Project.findOneAndDelete).toHaveBeenCalledWith(
-                { _id: '1', userId: 'user-1' },
-                { returnDocument: 'after' }
+            expect(result).toEqual(text({ project }));
+            expect(Project.delete).toHaveBeenCalledWith(
+                { _id: '1', userId: 'user-1' }
             );
             expect(Task.deleteMany).not.toHaveBeenCalled();
         });
 
         it('deletes the project tasks when requested', async () => {
-            Project.findOneAndDelete.mockResolvedValue({
+            Project.delete.mockResolvedValue({
                 toJSON: () => ({ id: '1', name: 'Work' }),
                 taskIds: ['task-1'],
                 sectionData: {
@@ -171,7 +171,11 @@ describe('Projects tools', () => {
                 }
             });
 
-            await deleteProject.call({ id: '1', userId: 'user-1', deleteTasks: 'true' });
+            await deleteProject.call({
+                id: '1',
+                userId: 'user-1',
+                deleteTasks: 'true'
+            });
 
             expect(Task.deleteMany).toHaveBeenCalledWith({
                 _id: { $in: ['task-1', 'task-2', 'task-3'] },
@@ -180,7 +184,7 @@ describe('Projects tools', () => {
         });
 
         it('throws when the project is not found', async () => {
-            Project.findOneAndDelete.mockResolvedValue(null);
+            Project.delete.mockRejectedValue(null);
 
             await expect(deleteProject.call({ id: 'missing', userId: 'user-1' }))
                 .rejects.toThrow('Project not found');
