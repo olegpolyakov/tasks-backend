@@ -36,3 +36,7 @@ ProjectSchema.virtual('tasks', {
     localField: 'taskIds',
     foreignField: '_id'
 });
+
+ProjectSchema.index({ userId: 1 });
+
+ProjectSchema.index({ taskIds: 1 });

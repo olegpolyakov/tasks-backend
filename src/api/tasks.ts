@@ -56,14 +56,6 @@ export default ({
             { completed }
         ).populate('tags');
 
-        if (task?.completed && task.recurrence) {
-            await Task.create({
-                ...task.toObject(),
-                completed: false,
-                date: task.getNextDate()
-            });
-        }
-
         res.status(200).json(task);
     });
 

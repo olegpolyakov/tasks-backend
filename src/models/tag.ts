@@ -22,3 +22,5 @@ TagSchema.virtual('tasksCount', {
     foreignField: 'tagIds',
     count: true
 });
+
+TagSchema.index({ userId: 1 });

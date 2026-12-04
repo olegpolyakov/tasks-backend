@@ -1,4 +1,4 @@
-import { Schema } from 'mongoose';
+import { InferHydratedDocTypeFromSchema, Schema } from 'mongoose';
 
 import { Task } from '@olegpolyakov/tasks-core';
 import { RecurrenceSchema, RefSchema } from '@olegpolyakov/backend/db/schemas';
@@ -18,6 +18,8 @@ export const TaskSchema = new Schema<Task>({
     timestamps: true
 });
 
+export type TaskDocument = InferHydratedDocTypeFromSchema<typeof TaskSchema>;
+
 TaskSchema.virtual('tags', {
     ref: 'Tag',
     localField: 'tagIds',
@@ -36,3 +38,5 @@ TaskSchema.virtual('projects', {
 TaskSchema.method('getNextDate', function() {
     return new Task(this.toObject()).getNextDate();
 });
+
+TaskSchema.index({ userId: 1 });

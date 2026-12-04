@@ -6,6 +6,7 @@ import Ws from '@olegpolyakov/backend/server/ws';
 
 import Api from './api';
 import Context from './context';
+import Events from './events';
 import Mcp from './mcp';
 import Models from './models';
 
@@ -29,6 +30,8 @@ const context = Context({
     config,
     models
 }).build();
+
+Events(context);
 
 Server({
     host: HOST,
